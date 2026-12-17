@@ -1,0 +1,38 @@
+{
+  "name": "mohamad-mehrani",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "admin": "node --experimental-strip-types admin/server.ts",
+    "admin:pair": "node --experimental-strip-types admin/pair.ts",
+    "test:admin": "node --experimental-strip-types --test admin/tests.mjs",
+    "dev": "astro dev",
+    "preview": "astro preview",
+    "check": "astro check",
+    "build": "astro build",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/sitemap": "^3.6.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/vazirmatn": "^5.2.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "astro": "^7.5.1",
+    "pdf-lib": "^1.17.1",
+    "rehype-sanitize": "^6.0.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.1.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22",
+    "json5": "^2.2.3",
+    "markdown-it": "^15.0.3",
+    "typescript": "~5.9.3"
+  }
+}

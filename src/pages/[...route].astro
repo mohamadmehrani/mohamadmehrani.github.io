@@ -1,0 +1,74 @@
+---
+import { getEntry, render } from 'astro:content'
+import { locale, routes, type Locale, type Page } from '../i18n'
+import { published, image, type Article, type Project } from '../lib/content'
+import { projectPages, projectSlug } from '../lib/pagination'
+import Site from '../layouts/Site.astro'
+import Hero from '../components/Hero.astro'
+import Section from '../components/Section.astro'
+import Detail from '../components/Detail.astro'
+interface Props {
+  lang: Locale
+  page: Page
+  entry?: Article | Project
+  listingPage?: number
+}
+export async function getStaticPaths() {
+  const { projects, blog } = await published()
+  return ([0, 1] as const).flatMap((lang) => {
+    const route = (page: Page, entry?: Project | Article, listingPage = 1) => ({
+      params: {
+        route:
+          [lang ? 'fa' : '', page === 'home' ? '' : listingPage > 1 ? projectSlug(listingPage) : page, entry?.id].filter(Boolean).join('/') ||
+          undefined,
+      },
+      props: { page, lang, entry, listingPage },
+    })
+    return [
+      ...routes.filter((p) => p !== '404' || lang).map((p) => route(p)),
+      ...projectPages(projects.length).slice(1).map(n => route('projects', undefined, n)),
+      ...[...projects, ...blog].map((e) => route(e.collection, e)),
+    ]
+  })
+}
+const { lang, page, entry, listingPage = 1 } = Astro.props
+const all = await published()
+const { t } = locale(lang)
+const slug = entry ? `${page}/${entry.id}` : page === 'projects' ? projectSlug(listingPage) : page
+const translation = entry && lang ? await getEntry('translations', slug) : undefined
+const Content = entry ? (await render(translation || entry)).Content : null
+const data = entry?.data
+const number = listingPage.toLocaleString(t('en', 'fa'))
+const title = data ? t(...(data.seo?.title || data.title)) : listingPage > 1
+  ? t(`Projects — Page ${number}`, `پروژه‌ها — صفحهٔ ${number}`) : undefined
+const description = data ? t(...(data.seo?.description || data.description)) : listingPage > 1
+  ? t(`Browse Mohamad Mehrani’s projects, page ${number}.`, `مرور پروژه‌های محمد مهرانی، صفحهٔ ${number}.`) : undefined
+const sections: Page[] = [
+  'projects',
+  'skills',
+  'about',
+  'services',
+  'experience',
+  'achievements',
+  'contact',
+]
+---
+
+<Site {lang} {page} {slug} {title} {description} cover={image(data?.cover?.src)?.src}>
+  {page === 'home' ? (
+    <>
+      <Hero {lang} projects={all.projects.length} articles={all.blog.length} />
+      {sections.map((p) => (
+        <Section home {lang} page={p} {...all} />
+      ))}
+    </>
+  ) : entry && Content ? (
+    <Detail {lang} {entry} projects={all.projects}>
+      <div lang={translation ? 'fa' : 'en'} dir={translation ? 'rtl' : 'ltr'}>
+        <Content />
+      </div>
+    </Detail>
+  ) : (
+    <Section {lang} {page} {listingPage} {...all} />
+  )}
+</Site>

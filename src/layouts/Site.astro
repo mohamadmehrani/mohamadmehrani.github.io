@@ -1,0 +1,171 @@
+---
+import '@fontsource-variable/inter'
+import '@fontsource-variable/vazirmatn'
+import '../styles/site.css'
+import { locale, type Locale, type Page } from '../i18n'
+import { profile } from '../data/profile'
+import { catalog } from '../data/catalog'
+import { image, links } from '../lib/content'
+import Icon from '../components/Icon.astro'
+interface Props {
+  lang: Locale
+  page: Page
+  slug?: string
+  title?: string
+  description?: string
+  cover?: string
+}
+const { lang, page, slug = page, cover } = Astro.props
+const { t, path, label } = locale(lang)
+const name = profile.name[lang]
+const title =
+  page === 'home' ? catalog.seoTitle[lang] || `${name} — ${profile.title[lang]}` : `${Astro.props.title || label(page)} | ${name}`
+const defaultDescription = page === 'home'
+  ? catalog.seoDescription[lang] || profile.summary[lang]
+  : `${label(page)} — ${name}, ${profile.title[lang]}. ${profile.summary[lang]}`
+const description = Astro.props.description || defaultDescription
+const pagedProjects = slug.startsWith('projects/page/')
+const absolute = (url: string) => new URL(url, Astro.site).href
+const portrait = image(profile.portrait)
+const url = absolute(path(slug))
+const main: Page[] = ['home', 'about', 'projects', 'services', 'blog']
+const more: Page[] = ['skills', 'experience', 'achievements', 'resume']
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: profile.name[0],
+  jobTitle: profile.title[0],
+  image: portrait && absolute(portrait.src),
+  url: Astro.site?.href,
+  sameAs: links.filter(([k]) => k !== 'Email').map(([, v]) => v),
+}
+---
+
+<!doctype html>
+<html lang={t('en', 'fa')} dir={t('ltr', 'rtl')}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description}
+      data-first-title={pagedProjects ? `${label(page)} | ${name}` : undefined}
+      data-first={pagedProjects ? defaultDescription : undefined} />
+    <link rel="icon" href="/mm.svg" />
+    {page === '404' ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={url} />
+        <link rel="alternate" hreflang="en" href={absolute(path(slug, 0))} />
+        <link rel="alternate" hreflang="fa" href={absolute(path(slug, 1))} />
+        <link rel="alternate" hreflang="x-default" href={absolute(path(slug, 0))} />
+      </>
+    )}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:locale" content={t('en_US', 'fa_IR')} />
+    <meta property="og:type" content={slug.startsWith('blog/') ? 'article' : 'website'} />
+    <meta property="og:image" content={absolute(cover || portrait?.src || '/knot.webp')} />
+    <meta name="twitter:card" content="summary" />
+    <script
+      type="application/ld+json"
+      is:inline
+      set:html={JSON.stringify(person).replaceAll('<', '\\u003c')}
+    />
+  </head>
+  <body>
+    <a href="#main" class="skip">
+      {t('Skip to content', 'رفتن به محتوا')}
+    </a>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href={path('home')}>
+          <img src="/mm.svg" alt="" width="43" height="30" />
+          {name}
+        </a>
+        <nav id="nav" aria-label={t('Main', 'اصلی')}>
+          {main.map((p) => (
+            <a aria-current={page === p ? 'page' : undefined} href={path(p)}>
+              {label(p)}
+            </a>
+          ))}
+          <a class="mobile-contact" href={path('contact')}>
+            {label('contact')}
+          </a>
+          <details>
+            <summary>
+              {t('More', 'بیشتر')} <Icon name="down" size={15} />
+            </summary>
+            <div class="dropdown">
+              {more.map((p) => (
+                <a aria-current={page === p ? 'page' : undefined} href={path(p)}>
+                  {label(p)}
+                </a>
+              ))}
+            </div>
+          </details>
+        </nav>
+        <div class="actions">
+          <a class="language" aria-label={t('FA — فارسی', 'EN — English')} href={path(slug, lang ? 0 : 1)}>
+            <Icon name="globe" size={18} />
+            {t('FA', 'EN')}
+          </a>
+          <a class="btn dark" href={path('contact')}>
+            {t('Let’s Talk', 'گفتگو کنیم')} <Icon name="up" size={17} />
+          </a>
+          <button id="toggle" aria-expanded="false" aria-controls="nav" aria-label={t('Menu', 'منو')}>
+            <Icon name="menu" size={25} />
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer>
+      <div class="wrap flex flex-wrap items-center justify-between gap-5">
+        <span>
+          © {new Date().getFullYear()} {name}
+        </span>
+        <div class="flex flex-wrap gap-5">
+          {more.concat('contact').map((p) => (
+            <a href={path(p)}>{label(p)}</a>
+          ))}
+        </div>
+        {links
+          .filter(([key]) => key === 'GitHub')
+          .map(([, href]) => (
+            <a href={href} class="inline-flex items-center gap-2">
+              <Icon name="github" /> GitHub
+            </a>
+          ))}
+      </div>
+    </footer>
+    <script>
+      const toggle = document.querySelector('#toggle')!
+      const nav = document.querySelector('nav')!
+      const more = nav.querySelector('details')!
+      function menu(open: boolean) {
+        nav.classList.toggle('open', open)
+        toggle.setAttribute('aria-expanded', String(open))
+        if (open) nav.querySelector('a')?.focus()
+      }
+      toggle.addEventListener('click', () => menu(!nav.classList.contains('open')))
+      document.addEventListener('click', (e) => {
+        if (!more.contains(e.target as Node)) more.open = false
+        if (!nav.contains(e.target as Node) && !toggle.contains(e.target as Node)) menu(false)
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return
+        if (more.open) {
+          more.open = false
+          more.querySelector('summary')?.focus()
+        } else if (nav.classList.contains('open')) {
+          menu(false)
+          ;(toggle as HTMLElement).focus()
+        }
+      })
+    </script>
+  </body>
+</html>

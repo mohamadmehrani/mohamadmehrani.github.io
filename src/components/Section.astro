@@ -1,0 +1,196 @@
+---
+import { locale, type Locale, type Page } from '../i18n'
+import { skills } from '../data/skills'
+import { services } from '../data/services'
+import { experience } from '../data/experience'
+import { achievements } from '../data/achievements'
+import { profile } from '../data/profile'
+import { resume } from '../data/resume'
+import { links, pdf, image, type Project, type Article } from '../lib/content'
+import { Image } from 'astro:assets'
+import { catalog } from '../data/catalog'
+import Projects from './Projects.astro'
+import Icon from './Icon.astro'
+interface Props {
+  lang: Locale
+  page: Page
+  home?: boolean
+  listingPage?: number
+  projects: Project[]
+  blog: Article[]
+}
+const { lang, page, home, projects, blog } = Astro.props
+const { t, path, label } = locale(lang)
+const selected = projects.filter((p) => p.data.featured)
+const title = home
+  ? (
+      {
+        projects: t('Featured Projects', 'پروژه‌های منتخب'),
+        skills: t('Technical Expertise', 'تخصص‌های فنی'),
+        about: t('About Me', 'درباره من'),
+        contact: t('Let’s work together.', 'با هم کار کنیم.'),
+        experience: t('Professional Experience', 'سوابق حرفه‌ای'),
+      } as Partial<Record<Page, string>>
+    )[page] || label(page)
+  : label(page)
+const Heading = home ? 'h2' : 'h1'
+const records = page === 'experience' ? experience : achievements
+const file = pdf(lang)
+const avatar = image(profile.avatar)
+const empty = t('No entries published yet.', 'هنوز موردی منتشر نشده است.')
+const show =
+  !home ||
+  !(
+    (['experience', 'achievements'].includes(page) && !records.length) ||
+    (page === 'projects' && !selected.length)
+  )
+---
+
+{show && (
+  <section class:list={['wrap block-section', page]}>
+    <div class="section-top">
+      <Heading>{title}</Heading>
+      {home && page !== 'contact' && (
+        <a class="text-link" href={path(page)}>
+          {page === 'projects'
+            ? t('View all projects', 'همه پروژه‌ها')
+            : page === 'about'
+              ? t('More about me', 'آشنایی بیشتر')
+              : t(`View ${label(page).toLowerCase()}`, `مشاهده ${label(page)}`)}{' '}
+          <Icon name="arrow" size={18} />
+        </a>
+      )}
+    </div>
+    {page === 'projects' && (
+      <Projects lang={lang} items={home ? selected.slice(0, 3) : projects} filter={!home} current={Astro.props.listingPage} />
+    )}
+    {page === 'blog' && (
+      <div class="cards">
+        {blog.map(({ id, data: d }) => (
+          <a class="card p-7" href={path('blog/' + id)}>
+            <small>
+              {d.date.toLocaleDateString(t('en', 'fa'), { dateStyle: 'long', timeZone: 'UTC' })}
+            </small>
+            <h3>
+              {d.title[lang] || d.title[0]} <Icon name="up" />
+            </h3>
+            <p>{d.description[lang] || d.description[0]}</p>
+          </a>
+        ))}
+        {!blog.length && empty}
+      </div>
+    )}
+    {page === 'skills' && (
+      <div class="skill-list">
+        {skills.map((s) => (
+          <span>{s[lang]}</span>
+        ))}
+        {catalog.groups.map((s) => <span>{s[lang] || s[0]}</span>)}
+      </div>
+    )}
+    {page === 'about' && (
+      <>
+        {avatar && <Image src={avatar} alt={profile.name[lang]} width={160} class="mb-5 rounded-xl"/>}
+        <p class="lead">{profile.about[lang]}</p>
+        {!home && [profile.biography[lang], profile.location[lang], profile.timezone, profile.availability[lang]].map(value => value && <p class="mt-4">{value}</p>)}
+        <a class="btn mt-7" href={path('resume')}>
+          {label('resume')}
+          <Icon name="arrow" />
+        </a>
+      </>
+    )}
+    {page === 'services' && (
+      <div class="grid gap-5 md:grid-cols-2">
+        {services.map((s, i) => (
+          <div class="card p-7">
+            <small>{String(i + 1).padStart(2, '0')}</small>
+            <h3>{s[lang]}</h3>
+            <p>{s[2 + lang]}</p>
+          </div>
+        ))}
+      </div>
+    )}
+    {['experience', 'achievements'].includes(page) && (
+      <>
+        {records.length ? records.map((r) => <p>{r[lang] || r[0]}</p>) : <p>{empty}</p>}
+        {!home && (
+          <a class="text-link mt-6" href={path('projects')}>
+            {label('projects')}
+            <Icon name="arrow" />
+          </a>
+        )}
+      </>
+    )}
+    {page === 'resume' && (
+      <div class="prose">
+        <h2>{profile.name[lang]}</h2>
+        <b>{profile.title[lang]}</b>
+        <p>{resume.summary[lang] || profile.summary[lang]}</p>
+        {file && (
+          <div class="flex gap-4 flex-wrap">
+            <a href={file} class="btn" target="_blank" rel="noopener noreferrer">
+              {t('Open PDF', 'مشاهده PDF')} <Icon name="up" />
+            </a>
+            <a href={file} class="btn light" download>
+              {t('Download Resume', 'دانلود رزومه')} <Icon name="download" />
+            </a>
+          </div>
+        )}
+        {[
+          [label('experience'), experience],
+          [label('skills'), skills],
+          [t('Education', 'تحصیلات'), resume.education],
+          [t('Certifications', 'گواهی‌ها'), resume.certifications],
+        ].map(
+          ([name, rows]) =>
+            Array.isArray(rows) &&
+            rows.length > 0 && (
+              <>
+                <h2>{name}</h2>
+                <ul>
+                  {rows.map((r) => (
+                    <li>{r[lang] || r[0]}</li>
+                  ))}
+                </ul>
+              </>
+            ),
+        )}
+        {selected.length > 0 && (
+          <>
+            <h2>{t('Selected Projects', 'پروژه‌های منتخب')}</h2>
+            {selected.map((p) => (
+              <a class="text-link" href={path('projects/' + p.id)}>
+                {p.data.title[lang] || p.data.title[0]}
+              </a>
+            ))}
+          </>
+        )}
+        <h2>{label('contact')}</h2>
+        {links.map(([key, href]) => (
+          <a class="text-link me-5" href={href}>
+            {key}
+          </a>
+        ))}
+      </div>
+    )}
+    {page === 'contact' && (
+      <>
+        <p class="lead">{profile.contact[lang]}</p>
+        <div class="flex flex-wrap gap-4 mt-7">
+          {links.map(([key, href]) => (
+            <a class="btn" href={href}>
+              {key === 'GitHub' && <Icon name="github" />}
+              {key}
+              <Icon name="up" />
+            </a>
+          ))}
+        </div>
+      </>
+    )}
+    {page === '404' && (
+      <a class="btn" href={path('home')}>
+        {label('home')} <Icon name="arrow" />
+      </a>
+    )}
+  </section>
+)}

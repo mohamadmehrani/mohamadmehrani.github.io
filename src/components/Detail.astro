@@ -1,0 +1,153 @@
+---
+import { Image } from 'astro:assets'
+import { locale, type Locale } from '../i18n'
+import { image, status, projectTypes, type Article, type Project } from '../lib/content'
+import { categories } from '../data/categories'
+import { catalog } from '../data/catalog'
+import Projects from './Projects.astro'
+import Icon from './Icon.astro'
+interface Props {
+  entry: Article | Project
+  lang: Locale
+  projects: Project[]
+}
+const { entry, lang, projects } = Astro.props
+const { t, path, label } = locale(lang)
+const d = entry.data
+const project = entry.collection === 'projects' ? entry.data : undefined
+const related = projects
+  .filter((p) => p.id !== entry.id && p.data.categories.some((c) => project?.categories.includes(c)))
+  .slice(0, 3)
+const fields = {
+  client: t('Client', 'کارفرما'),
+  role: t('My role', 'نقش من'),
+  problem: t('Problem', 'مسئله'),
+  solution: t('Proposed solution', 'راهکار پیشنهادی'),
+  architecture: t('Architecture', 'معماری'),
+  challenges: t('Technical challenges', 'چالش‌های فنی'),
+  results: t('Results', 'نتایج'),
+  metrics: t('Performance', 'عملکرد'),
+}
+const keys = Object.keys(fields) as (keyof typeof fields)[]
+const video = project?.video ? new URL(project.video) : null
+const id =
+  video?.hostname === 'youtu.be'
+    ? video.pathname.slice(1)
+    : video && ['www.youtube.com', 'youtube.com'].includes(video.hostname)
+      ? video.searchParams.get('v') || video.pathname.split('/embed/')[1]
+      : null
+const cover = image(d.cover?.src)
+const preview = image(project?.preview)
+const date = entry.collection === 'blog' ? entry.data.date : project?.completed
+---
+
+<article class="wrap block-section">
+  <a class="text-link mb-7" href={path(entry.collection)}>
+    {label(entry.collection)}
+    <Icon name="arrow" />
+  </a>
+  <h1>{t(...d.title)}</h1>
+  <p class="lead mt-6">{t(...d.description)}</p>
+  <div class="tags">
+    {entry.collection === 'blog' && [...entry.data.categories, ...entry.data.tags].map(key =>
+      <span>{[...catalog.blogCategories, ...catalog.tags].find(row => row[0] === key)?.[lang] || key}</span>)}
+    {date && (
+      <time datetime={date.toISOString()}>
+        {date.toLocaleDateString(t('en', 'fa'), { timeZone: 'UTC', dateStyle: 'long' })}
+      </time>
+    )}
+    {project && (
+      <>
+        <span>{status[project.status][lang]}</span>
+        {project.projectType && <span>{projectTypes[project.projectType][lang]}</span>}
+        {project.openSource && project.github && <span>{t('Open source', 'متن‌باز')}</span>}
+        {[
+          ...project.categories.map((c) => categories.find((k) => k[0] === c)![lang]),
+          ...project.technologies.map(key => catalog.technologies.find(r => r[0] === key)?.[lang] || key),
+        ].map((tag) => (
+          <span>{tag}</span>
+        ))}
+      </>
+    )}
+  </div>
+  <div class="prose">
+    {cover && (
+      <figure><Image
+        src={cover}
+        alt={t(...d.cover!.alt)}
+        widths={[400, 800, 1280]}
+        sizes="(max-width:800px) 90vw, 800px"
+        priority
+      />{d.cover?.caption && <figcaption>{t(...d.cover.caption)}</figcaption>}</figure>
+    )}
+    <slot />
+    {project && (
+      <>
+        {keys.map(
+          (k) =>
+            project[k] && (
+              <>
+                <h2>{fields[k]}</h2>
+                <p>{t(...project[k]!)}</p>
+              </>
+            ),
+        )}
+        {[project.desktop, project.mobile, ...project.gallery].map((m) => {
+          if (!m) return null
+          const src = image(m.src)
+          return (
+            src && (
+              <figure><Image
+                {src}
+                alt={t(...m.alt)}
+                widths={[400, 800, 1280]}
+                sizes="(max-width:800px) 90vw, 800px"
+              />{m.caption && <figcaption>{t(...m.caption)}</figcaption>}</figure>
+            )
+          )
+        })}
+        {id && /^[\w-]{11}$/.test(id) ? (
+          <iframe
+            loading="lazy"
+            class="w-full aspect-video"
+            title={t('Video demonstration', 'ویدیوی معرفی')}
+            src={'https://www.youtube-nocookie.com/embed/' + id}
+            allowfullscreen
+          />
+        ) : (
+          preview &&
+          project.video && (
+            <a href={project.video}>
+              <Image src={preview} alt={t('Watch video', 'مشاهده ویدیو')} width={720} />
+            </a>
+          )
+        )}
+        {project.localVideo && <video controls preload="none" src={project.localVideo} aria-label={t('Project video','ویدیوی پروژه')}></video>}
+        {project.website && <a class="btn mb-5" href={project.website}>{t('Visit Live Website','مشاهده وب‌سایت')}<Icon name="up"/></a>}
+        <div class="flex gap-5 flex-wrap">
+          {[
+            [project.github, 'GitHub'],
+            [project.demo, t('Live demo', 'نمایش زنده')],
+            [project.apiDocs, t('API documentation', 'مستندات API')],
+            [project.docs, t('Documentation', 'مستندات')],
+            [project.video, t('Video', 'ویدیو')],
+          ].map(
+            ([href, text]) =>
+              href && (
+                <a class="text-link" href={href}>
+                  {text}
+                  <Icon name="up" />
+                </a>
+              ),
+          )}
+        </div>
+      </>
+    )}
+  </div>
+  {related.length > 0 && (
+    <>
+      <h2 class="mt-16 mb-6">{t('Related Projects', 'پروژه‌های مرتبط')}</h2>
+      <Projects items={related} {lang} />
+    </>
+  )}
+</article>

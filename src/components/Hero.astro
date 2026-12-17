@@ -1,0 +1,129 @@
+---
+import { Image } from 'astro:assets'
+import { profile } from '../data/profile'
+import { stats } from '../data/stats'
+import { skills } from '../data/skills'
+import { services } from '../data/services'
+import { locale, type Locale } from '../i18n'
+import { links, image, pdf } from '../lib/content'
+import Icon from './Icon.astro'
+interface Props {
+  lang: Locale
+  projects: number
+  articles: number
+}
+const { lang, projects, articles } = Astro.props
+const { t, path } = locale(lang)
+const portrait = image(profile.portrait)
+const [firstName, ...lastName] = profile.name[lang].split(' ')
+const title = profile.title[lang]
+const split = title.search(/ (?:&|و) /)
+const file = pdf(lang)
+const counts = [
+  [stats.years, t('Years of Experience', 'سال تجربه'), 'layers', 'experience'],
+  [stats.completed, t('Projects Completed', 'پروژه تکمیل‌شده'), 'folder', 'projects'],
+  [stats.clients, t('Clients Served', 'مشتری'), 'network', 'experience'],
+  [
+    projects,
+    t(projects === 1 ? 'Published Project' : 'Published Projects', 'پروژه‌های منتشرشده'),
+    'folder',
+    'projects',
+  ],
+  [skills.length, t('Technical Skills', 'مهارت‌های فنی'), 'code', 'skills'],
+  [services.length, t('Services', 'خدمات'), 'layers', 'services'],
+  [
+    articles,
+    t(articles === 1 ? 'Technical Article' : 'Technical Articles', 'مقالات فنی'),
+    'book',
+    'blog',
+  ],
+] as const
+---
+
+<section class="hero">
+  <div class="wrap composition">
+    <div class="intro">
+      <h1>
+        <span>{t('Hi, I’m', 'سلام، من')}</span>
+        {firstName}
+        <br />
+        <em>{lastName.join(' ')}.</em>
+      </h1>
+      <div class="hero-links flex flex-wrap gap-4">
+        <a class="btn" href={path('projects')}>
+          {t('Explore My Work', 'مشاهده پروژه‌ها')}
+          <Icon name="arrow" />
+        </a>
+        {file && (
+          <a class="btn light" href={file} download>
+            {t('Download Resume', 'دانلود رزومه')}
+            <Icon name="download" />
+          </a>
+        )}
+      </div>
+    </div>
+    <div class:list={['art', { 'has-portrait': portrait }]}>
+      <div class="orbit" aria-hidden="true"></div>
+      {portrait ? (
+        <Image
+          class="portrait"
+          src={portrait}
+          alt={profile.name[lang]}
+          widths={[360, 560, 720, 960, 1120, 1440].filter((width) => width <= portrait.width)}
+          sizes="(max-width:620px) min(78vw, 360px), (max-width:920px) 49vw, (max-width:1050px) 36.4vw, min(35.2vw, 544px)"
+          width={Math.min(1120, portrait.width)}
+          quality={95}
+          priority
+        />
+      ) : (
+        <img
+          class="knot"
+          src="/knot.webp"
+          srcset="/knot-small.webp 640w, /knot.webp 1200w"
+          sizes="(max-width:620px) 70vw, (max-width:920px) 44vw, 34vw"
+          alt=""
+          width="1200"
+          height="1240"
+          fetchpriority="high"
+        />
+      )}
+      <span class="float code">
+        <Icon name="code" size={32} />
+      </span>
+      <span class="float ai">
+        <Icon name="network" size={31} />
+      </span>
+    </div>
+    <div class="bio">
+      <h2>
+        {split < 0 ? title : <>{title.slice(0, split)}<br />{title.slice(split + 1)}</>}
+      </h2>
+      <p>{profile.summary[lang]}</p>
+      <div class="hero-socials flex gap-5 flex-wrap">
+        {links.map(([key, href]) => (
+          <a class="social" href={href}>
+            {key === 'GitHub' && <Icon name="github" size={24} />}
+            {key}
+            <Icon name="up" size={16} />
+          </a>
+        ))}
+      </div>
+    </div>
+  </div>
+  <div class="wrap stats">
+    {counts.map(
+      ([value, text, icon, page]) =>
+        value !== null && (
+          <a href={path(page)}>
+            <span class="tile">
+              <Icon name={icon} size={26} />
+            </span>
+            <div>
+              <strong>{value.toLocaleString(t('en', 'fa'))}</strong>
+              <span>{text}</span>
+            </div>
+          </a>
+        ),
+    )}
+  </div>
+</section>

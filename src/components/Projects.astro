@@ -1,0 +1,109 @@
+---
+import { Image } from 'astro:assets'
+import { type Project, status, image, projectTypes } from '../lib/content'
+import { categories } from '../data/categories'
+import { catalog } from '../data/catalog'
+import { locale, type Locale } from '../i18n'
+import { pageSize, projectPages, projectSlug } from '../lib/pagination'
+import Icon from './Icon.astro'
+interface Props {
+  lang: Locale
+  items: Project[]
+  filter?: boolean
+  current?: number
+}
+const { lang, items, filter, current = 1 } = Astro.props
+const { t, path } = locale(lang)
+const available = new Set(items.flatMap(({ data }) => data.categories))
+const pages = projectPages(items.length)
+const start = (current - 1) * pageSize
+const visible = filter ? items.slice(start, start + pageSize) : items
+const url = (n: number) => path(projectSlug(n))
+const tags = (d: Project['data']) => [
+  ...d.categories.map(key => categories.find(c => c[0] === key)?.[lang] || key),
+  ...d.technologies.map(key => catalog.technologies.find(r => r[0] === key)?.[lang] || key),
+]
+// Only published, visible metadata goes into the search index. Cards stay paginated.
+const searchIndex = filter && items.map(({ data: d }) => ({
+  categories: d.categories,
+  text: [t(...d.title), t(...d.description), status[d.status][lang],
+    d.projectType ? projectTypes[d.projectType][lang] : '',
+    d.openSource && d.github ? t('Open source', 'متن‌باز') : '',
+    ...tags(d), ...d.categories, ...d.technologies].join(' '),
+}))
+---
+
+{filter && items.length > 0 && (
+  <div class="filters flex gap-4 flex-wrap mb-7" data-index={JSON.stringify(searchIndex)} data-current={current}>
+    <input
+      type="search"
+      id="search"
+      placeholder={t('Search projects…', 'جست‌وجوی پروژه…')}
+      aria-label={t('Search projects', 'جست‌وجوی پروژه')}
+    />
+    <select id="category" aria-label={t('Category', 'دسته‌بندی')}>
+      <option value="">{t('All categories', 'همه دسته‌ها')}</option>
+      {categories.filter(([key]) => available.has(key)).map((c) => (
+        <option value={c[0]}>{c[lang]}</option>
+      ))}
+    </select>
+  </div>
+)}
+<div class:list={['cards', { 'project-list': filter }]}>
+  {visible.map(({ data: d, id }) => {
+    const cover = image(d.cover?.src)
+    return (
+      <a class="card project" data-cats={d.categories.join('|')} href={path('projects/' + id)}>
+        {cover ? (
+          <Image
+            src={cover}
+            alt={d.cover!.alt[lang] || d.cover!.alt[0]}
+            widths={[360, 720, 1080]}
+            sizes={filter ? '(max-width:639px) 92vw, (max-width:1023px) 45vw, (max-width:1545px) 29vw, 438px' : '(max-width:700px) 90vw, 45vw'}
+          />
+        ) : (
+          <div class="graphic" aria-hidden="true">
+            <Icon name="code" size={65} />
+          </div>
+        )}
+        <div class="p-7">
+          <small>
+            {status[d.status][lang]}
+            {d.projectType && ` · ${projectTypes[d.projectType][lang]}`}
+            {d.openSource && d.github && t(' · Open source', ' · متن‌باز')}
+          </small>
+          <h3>
+            {d.title[lang] || d.title[0]} <Icon name="up" />
+          </h3>
+          <p>{d.description[lang] || d.description[0]}</p>
+          <div class="tags">
+            {tags(d).map((tag) => (
+              <span>{tag}</span>
+            ))}
+          </div>
+        </div>
+      </a>
+    )
+  })}
+</div>
+{filter && pages.length > 1 && (
+  <div class="project-pages" role="navigation" aria-label={t('Project pages', 'صفحات پروژه‌ها')}>
+    <a rel="prev" hidden={current === 1} href={current > 1 ? url(current - 1) : undefined}>{t('Previous', 'قبلی')}</a>
+    {pages.map(n => (
+      <a href={url(n)} data-page={n} aria-current={n === current ? 'page' : undefined}>
+        {n.toLocaleString(t('en', 'fa'))}
+      </a>
+    ))}
+    <a rel="next" hidden={current === pages.length} href={current < pages.length ? url(current + 1) : undefined}>{t('Next', 'بعدی')}</a>
+  </div>
+)}
+{filter && (
+  <p id="empty" role="status" hidden={items.length > 0}>
+    {t('No matching projects.', 'پروژه‌ای پیدا نشد.')}
+  </p>
+)}
+<script>
+  import { initProjects } from '../lib/project-search'
+  const filters = document.querySelector<HTMLElement>('.filters[data-index]')
+  if (filters) initProjects(filters)
+</script>

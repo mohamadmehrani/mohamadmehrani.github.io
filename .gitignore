@@ -1,0 +1,14 @@
+node_modules/
+.astro/
+dist/
+.env*
+.npmrc
+*.log
+.DS_Store
+*.key
+*.pem
+private/
+.local/
+/mohamad-mehrani-portrait.jpg
+/admin/
+/ADMIN_GUIDE_FA.md
